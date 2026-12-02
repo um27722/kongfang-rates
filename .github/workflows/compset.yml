@@ -2,7 +2,10 @@ name: Compset occupancy (daily)
 
 on:
   schedule:
-    - cron: "37 23 * * *"   # 06:37 Bangkok time, every day
+    # GitHub queues scheduled runs and often starts them hours late,
+    # so aim early (03:07 Bangkok) with a backup at 05:47.
+    - cron: "7 20 * * *"
+    - cron: "47 22 * * *"
   workflow_dispatch: {}
   push:
     paths:
