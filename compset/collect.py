@@ -24,6 +24,7 @@ import statistics
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 
@@ -39,7 +40,7 @@ jar = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 
 
-def req(url, data=None, headers=None, tries=3):
+def req(url, data=None, headers=None, tries=4):
     h = {"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "gzip"}
     h.update(headers or {})
     if isinstance(data, str):
@@ -52,6 +53,13 @@ def req(url, data=None, headers=None, tries=3):
             if r.headers.get("Content-Encoding") == "gzip":
                 raw = gzip.decompress(raw)
             return raw.decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code == 429:  # rate limited: honour Retry-After, else back off hard
+                wait = e.headers.get("Retry-After")
+                time.sleep(int(wait) if wait and wait.isdigit() else 30 * (i + 1))
+            else:
+                time.sleep(2 + 3 * i)
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(2 + 3 * i)
@@ -264,15 +272,13 @@ def pukdee(slug, client_id):
             t += int(r.get("total_qty") or 0)
             prices.append(r.get("price"))
         out[iso(d)] = [t - a, t, avg_price(prices)]
-        time.sleep(0.4)
+        time.sleep(1.5)
     return out
 
 
 PROPERTIES = [
     {"id": "kongfang", "name": "กองฟาง", "units": 4, "self": True,
      "fn": lambda: siteminder("kongfangwildernessretreat", {"307157": 2, "307159": 2})},
-    {"id": "azalea", "name": "Azalea Village", "units": 21,
-     "fn": lambda: pukdee("azalea", 1)},
     {"id": "mist", "name": "Mist Villa", "units": 7,
      "fn": lambda: zuzu(6435, "019D42B5BDE47DE496F140A34678")},
     {"id": "yatika", "name": "Yatika Boutique", "units": 19,
@@ -281,6 +287,9 @@ PROPERTIES = [
      "fn": lambda: roomscope(2256, {"36587": 1, "36596": 1, "36641": 3, "36588": 1, "42452": 1})},
     {"id": "luanglume", "name": "Luang Lume", "units": 6,
      "fn": lambda: siteminder("luanglumepoolvilla", {"326288": 1, "326289": 1, "326290": 4})},
+    # last, so it is not hit right after a previous run (it rate-limits)
+    {"id": "azalea", "name": "Azalea Village", "units": 21,
+     "fn": lambda: pukdee("azalea", 1)},
 ]
 
 
