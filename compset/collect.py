@@ -276,6 +276,39 @@ def pukdee(slug, client_id):
     return out
 
 
+# ---------------------------------------------------------------- Hoteliers.guru IBE
+def hoteliers(landing_url, room_ids):
+    """Each room type is a single named unit (e.g. 'Gallery G3'), so 1 unit per id."""
+    html = req(landing_url)
+    m = re.search(r'searchForm\.action = "([^"]+)"', html)
+    if not m:
+        raise RuntimeError("search action not found")
+    action = urllib.parse.urljoin(landing_url, m.group(1))
+    total = len(room_ids)
+    out = {}
+    for d in nights():
+        payload = json.dumps({"arrivalDate": f"{iso(d)} 00:00:00",
+                              "departureDate": f"{iso(d + dt.timedelta(days=1))} 00:00:00",
+                              "promoCode": "",
+                              "bookingDataList": [{"totalAdult": 2, "totalChild": 0, "ageOfChildList": []}]})
+        page = req(action, urllib.parse.urlencode({"data": payload}),
+                   {"Content-Type": "application/x-www-form-urlencoded", "Referer": landing_url})
+        ids, prices = [], []
+        mm = re.search(r"var tempBookingAvailableList = (.*?);?\s*$", page, re.M)
+        if mm:
+            lst = json.loads(mm.group(1).rstrip(";"))
+            o = lst[0] if lst else {}
+            ids = [i for i in o.get("availableRoomIDList", []) if i in room_ids]
+            for rid, rates in (o.get("rateSummaryList") or {}).items():
+                if rid in ids:
+                    vals = [r.get("averageRate") for r in rates.values() if r.get("averageRate")]
+                    if vals:
+                        prices.append(min(vals))
+        out[iso(d)] = [total - len(set(ids)), total, avg_price(prices)]
+        time.sleep(0.8)
+    return out
+
+
 PROPERTIES = [
     {"id": "kongfang", "name": "กองฟาง", "units": 4, "self": True,
      "fn": lambda: siteminder("kongfangwildernessretreat", {"307157": 2, "307159": 2})},
@@ -287,6 +320,10 @@ PROPERTIES = [
      "fn": lambda: roomscope(2256, {"36587": 1, "36596": 1, "36641": 3, "36588": 1, "42452": 1})},
     {"id": "luanglume", "name": "Luang Lume", "units": 6,
      "fn": lambda: siteminder("luanglumepoolvilla", {"326288": 1, "326289": 1, "326290": 4})},
+    {"id": "campian", "name": "THE CAMPIAN", "units": 13,
+     "fn": lambda: hoteliers(
+         "https://ibe.hoteliers.guru/ibe/en/THE-CAMPIAN-Chiang-Dao-Chiangmai-TH?tid=5237863696250f1c16f55d70860f2188&",
+         {"16393", "9725", "9791", "9792", "9795", "9793", "9726", "9798", "9794", "9797", "9796", "9727", "9728"})},
     # last, so it is not hit right after a previous run (it rate-limits)
     {"id": "azalea", "name": "Azalea Village", "units": 21,
      "fn": lambda: pukdee("azalea", 1)},
