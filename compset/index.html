@@ -15,6 +15,7 @@
   --series-1:#2a78d6; --neutral-bar:#c9c6bd; --track:#eceae4;
   --seq-0:#f1f0ec; --seq-1:#cde2fb; --seq-2:#9ec5f4; --seq-3:#6da7ec; --seq-4:#3987e5; --seq-5:#256abf; --seq-6:#184f95; --seq-7:#0d366b;
   --good:#0f7b3a; --critical:#c23934;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948; --grid:#e8e6df;
 }
 @media (prefers-color-scheme:dark){
   :root:where(:not([data-theme="light"])){
@@ -24,6 +25,7 @@
     --series-1:#3987e5; --neutral-bar:#57554f; --track:#26251f;
     --seq-0:#23221f; --seq-1:#0d366b; --seq-2:#104281; --seq-3:#184f95; --seq-4:#256abf; --seq-5:#3987e5; --seq-6:#6da7ec; --seq-7:#b7d3f6;
     --good:#3fb96a; --critical:#e66767;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767; --grid:#2b2a26;
   }
 }
 *{box-sizing:border-box}
@@ -65,6 +67,15 @@ tr.self .bar>i{background:var(--series-1)}
 .cell:focus-visible{box-shadow:0 0 0 2px var(--text-primary)}
 .legend{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-secondary);margin-top:12px;flex-wrap:wrap}
 .legend .sw{width:22px;height:12px;border-radius:3px}
+
+.pace-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.pace-ctrl{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--text-secondary)}
+select,.btn{font:inherit;font-size:14px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:5px 10px;cursor:pointer}
+#paceSvg{width:100%;height:auto;display:block;margin-top:10px}
+#paceSvg text{font-family:inherit;font-size:11px;fill:var(--text-muted)}
+.pace-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--text-secondary);margin-top:6px}
+.pace-legend .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.pace-legend b{color:var(--text-primary);font-weight:600}
 #tip{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.45;opacity:0;transition:opacity .08s;z-index:10;max-width:260px}
 details{margin-top:6px}
 summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
@@ -96,14 +107,29 @@ summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
     <div class="legend" id="heatLegend"></div>
   </div>
 
+
+  <div class="card">
+    <div class="pace-head">
+      <div>
+        <h2>สถิติย้อนหลัง: ยอดจองค่อยๆ ขึ้นมายังไง</h2>
+        <div class="sub">แต่ละจุด = Occupancy ของทั้งเดือนที่จองไว้แล้ว ณ วันที่เก็บข้อมูล (คืนที่ผ่านไปแล้วนับตามยอดสุดท้าย)</div>
+      </div>
+      <div class="pace-ctrl">เดือน <select id="paceMonth"></select> <button class="btn" id="csvBtn">ดาวน์โหลด CSV</button></div>
+    </div>
+    <svg id="paceSvg" viewBox="0 0 900 300" role="img" aria-label="กราฟยอดจองสะสมรายวัน"></svg>
+    <div class="pace-legend" id="paceLegend"></div>
+    <div class="scroll" style="margin-top:14px"><table id="paceTable"></table></div>
+  </div>
+
   <div class="card">
     <details>
       <summary>ตัวเลขมาจากไหน และข้อควรระวัง</summary>
       <ul class="notes">
-        <li>ดึงจาก<b>หน้าจองตรง</b>ของแต่ละที่ทุกเช้า ประมาณ 06:30 น. นับห้องที่ยังเปิดให้จองต่อคืน แล้วคิดว่าห้องที่หายไปคือขายแล้ว</li>
+        <li>ดึงจาก<b>หน้าจองตรง</b>ของแต่ละที่ทุกวัน (ตั้งไว้ตี 3 แต่ GitHub อาจเริ่มช้ากว่านั้น) นับห้องที่ยังเปิดให้จองต่อคืน แล้วคิดว่าห้องที่หายไปคือขายแล้ว</li>
         <li>ห้องที่เจ้าของปิดเอง (ซ่อม ใช้เอง กันไว้ให้กรุ๊ป) จะถูกนับเหมือนขายแล้ว ตัวเลขคู่แข่งจึงอาจสูงกว่าความจริงเล็กน้อย</li>
         <li><b>รายได้ประมาณการ</b> = ห้อง-คืนที่ขายได้ × ราคาเฉลี่ยที่ที่นั้นเปิดขายในเดือนนั้น (ราคาต่ำสุดต่อแบบห้อง สำหรับ 2 ท่าน) ไม่หักค่าคอมมิชชั่น OTA และไม่รวมอาหาร/กิจกรรม ใช้ดูขนาดคร่าวๆ เทียบกัน ไม่ใช่ตัวเลขบัญชี</li>
         <li>คืนที่ห้องเต็มทั้งหมดจะไม่มีราคาให้เห็น ระบบจึงใช้ราคาเฉลี่ยของคืนอื่นในเดือนเดียวกันแทน</li>
+        <li>สถิติย้อนหลังเก็บถาวรทุกวันตั้งแต่ 17 พ.ย. 2569 (THE CAMPIAN ตั้งแต่ 2 ธ.ค.) ดาวน์โหลดเป็น CSV ได้จากส่วนสถิติย้อนหลัง</li>
         <li>ตัวเลขของกองฟางเองใช้วิธีเดียวกัน (จากหน้าจองตรง) เพื่อให้เทียบกันได้ ยอดจริงดูได้ใน Little Hotelier</li>
       </ul>
     </details>
@@ -123,7 +149,7 @@ const monthKey = d => d.slice(0,7);
 const monLabel = k => { const [y,m] = k.split('-'); return TH_MON_FULL[+m-1]+' '+(+y+543); };
 const dowOf = d => new Date(d+'T00:00:00Z').getUTCDay();
 
-let DATA, PREV, PREV_DATE, ACTIVE;
+let DATA, PREV, PREV_DATE, ACTIVE, HIST = [], PACE_MONTH;
 
 async function load(){
   const bust = '?t=' + Date.now();
@@ -136,6 +162,7 @@ async function load(){
     const t = target.toISOString().slice(0,10);
     PREV_DATE = past.filter(d => d <= t).pop() || past[0];
     if (PREV_DATE) PREV = await (await fetch(`data/history/${PREV_DATE}.json`+bust)).json();
+    HIST = (await Promise.all(idx.map(d => fetch(`data/history/${d}.json`+bust).then(r => r.ok ? r.json() : null).catch(() => null)))).filter(Boolean);
   } catch(e) {}
   render();
 }
@@ -225,6 +252,93 @@ function render(){
   document.getElementById('heatLegend').innerHTML = 'ขายแล้ว: ' +
     [['0%',0],['1–14%',1],['~30%',2],['~45%',3],['~60%',4],['~75%',5],['~90%',6],['100%',7]]
       .map(([l,s]) => `<span class="sw" style="background:var(--seq-${s})"></span>${l}`).join(' ');
+  renderPace();
+}
+
+// ---------------------------------------------------------------- pace / history
+function paceSeries(month){
+  // for each snapshot date: on-the-books sold for every night of `month`,
+  // carrying the last known value for nights that have already passed
+  const props = DATA.properties;
+  const last = {}; props.forEach(p => last[p.id] = {});
+  const rows = [];
+  const [y,m] = month.split('-').map(Number);
+  const nNights = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  for (const snap of HIST){
+    const row = {date: snap.date, v: {}};
+    for (const p of props){
+      const s = (snap.sold||{})[p.id];
+      if (s) for (const [d,v] of Object.entries(s)) if (d.startsWith(month)) last[p.id][d] = v;
+      const known = Object.keys(last[p.id]);
+      if (known.length >= Math.ceil(nNights*0.9)){
+        const sold = known.reduce((a,d)=>a+last[p.id][d],0);
+        const cap = p.units * known.length;
+        row.v[p.id] = {sold, cap, pct: cap ? 100*sold/cap : 0};
+      }
+    }
+    rows.push(row);
+  }
+  return rows.filter(r => Object.keys(r.v).length);
+}
+
+function renderPace(){
+  const sel = document.getElementById('paceMonth');
+  const months = [...new Set(HIST.flatMap(h => Object.values(h.sold||{}).flatMap(o => Object.keys(o).map(monthKey))))].sort();
+  const usable = months.filter(m => paceSeries(m).length);
+  if (!usable.length){ document.getElementById('paceSvg').innerHTML=''; return; }
+  if (!PACE_MONTH || !usable.includes(PACE_MONTH)) PACE_MONTH = usable.includes(ACTIVE) ? ACTIVE : usable[0];
+  sel.innerHTML = usable.map(m => `<option value="${m}" ${m===PACE_MONTH?'selected':''}>${monLabel(m)}</option>`).join('');
+  sel.onchange = () => { PACE_MONTH = sel.value; renderPace(); };
+
+  const rows = paceSeries(PACE_MONTH);
+  const props = DATA.properties;
+  const color = i => `var(--s${(i%8)+1})`;
+  const W=900,H=300,L=40,R=16,T=12,B=30;
+  const xs = rows.map(r => r.date);
+  const t0 = Date.parse(xs[0]), t1 = Date.parse(xs[xs.length-1]) || t0+1;
+  const X = d => L + (xs.length<2 ? (W-L-R)/2 : (Date.parse(d)-t0)/(t1-t0)*(W-L-R));
+  const Y = v => T + (100-v)/100*(H-T-B);
+  let g = '';
+  for (const v of [0,25,50,75,100]) g += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}%</text>`;
+  const step = Math.max(1, Math.ceil(xs.length/8));
+  xs.forEach((d,i) => { if (i%step===0 || i===xs.length-1) g += `<text x="${X(d)}" y="${H-10}" text-anchor="middle">${+d.slice(8)} ${TH_MON[+d.slice(5,7)-1]}</text>`; });
+  // draw others first, Kongfang last (on top)
+  const order = props.map((p,i)=>[p,i]).sort((a,b)=> (a[0].self?1:0)-(b[0].self?1:0));
+  for (const [p,i] of order){
+    const pts = rows.filter(r => r.v[p.id]).map(r => `${X(r.date).toFixed(1)},${Y(r.v[p.id].pct).toFixed(1)}`);
+    if (!pts.length) continue;
+    g += `<polyline fill="none" stroke="${color(i)}" stroke-width="${p.self?3:1.75}" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>`;
+    const lastPt = pts[pts.length-1].split(',');
+    g += `<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="${p.self?4.5:3.5}" fill="${color(i)}" stroke="var(--surface-1)" stroke-width="2"/>`;
+  }
+  // hover columns
+  xs.forEach((d,i) => {
+    const x0 = i===0 ? L : (X(xs[i-1])+X(d))/2, x1 = i===xs.length-1 ? W-R : (X(d)+X(xs[i+1]))/2;
+    const r = rows[i];
+    const tipTxt = `<b>${new Date(d+'T00:00:00Z').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit',timeZone:'UTC'})}</b>` +
+      props.map(p => r.v[p.id] ? `<br>${p.name}: ${Math.round(r.v[p.id].pct)}% (${r.v[p.id].sold}/${r.v[p.id].cap})` : '').join('');
+    g += `<rect x="${x0}" y="${T}" width="${Math.max(1,x1-x0)}" height="${H-T-B}" fill="transparent" data-tip="${tipTxt.replace(/"/g,'&quot;')}"/>`;
+  });
+  document.getElementById('paceSvg').innerHTML = g;
+
+  const lastRow = rows[rows.length-1], firstRow = rows[0];
+  document.getElementById('paceLegend').innerHTML = props.map((p,i) => {
+    const a = lastRow.v[p.id], f = firstRow.v[p.id];
+    return `<span><span class="sw" style="background:${color(i)};${p.self?'height:4px':''}"></span>${p.self?'<b>'+p.name+'</b>':p.name} ${a?Math.round(a.pct)+'%':'–'}${a&&f?` <span class="muted">(${a.sold-f.sold>=0?'+':''}${a.sold-f.sold} ห้อง-คืน ตั้งแต่ ${+firstRow.date.slice(8)} ${TH_MON[+firstRow.date.slice(5,7)-1]})</span>`:''}</span>`;
+  }).join('');
+
+  // weekly table: every 7th snapshot counting back from the latest
+  const picks = []; for (let i = rows.length-1; i >= 0 && picks.length < 10; i -= 7) picks.unshift(rows[i]);
+  document.getElementById('paceTable').innerHTML = `
+    <thead><tr><th class="l">ที่พัก</th>${picks.map(r=>`<th>${+r.date.slice(8)} ${TH_MON[+r.date.slice(5,7)-1]}</th>`).join('')}</tr></thead>
+    <tbody>${props.map(p => `<tr class="${p.self?'self':''}"><td>${p.name}</td>${picks.map(r => r.v[p.id] ? `<td>${Math.round(r.v[p.id].pct)}% <span class="muted">(${r.v[p.id].sold})</span></td>` : '<td>–</td>').join('')}</tr>`).join('')}</tbody>`;
+
+  document.getElementById('csvBtn').onclick = () => {
+    const lines = ['snapshot_date,month,property,sold_room_nights,capacity_room_nights,occupancy_pct'];
+    for (const r of rows) for (const p of props) if (r.v[p.id]) lines.push([r.date, PACE_MONTH, '"'+p.name+'"', r.v[p.id].sold, r.v[p.id].cap, r.v[p.id].pct.toFixed(1)].join(','));
+    const blob = new Blob(['﻿'+lines.join('\n')], {type:'text/csv'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `kongfang-compset-${PACE_MONTH}.csv`; a.click();
+  };
 }
 
 const tip = document.getElementById('tip');
