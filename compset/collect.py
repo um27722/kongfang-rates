@@ -363,6 +363,19 @@ def main():
     with open(latest_path, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, separators=(",", ":"))
 
+    # archive: one row per property per night, kept forever. Nights still in
+    # the horizon are overwritten each run; past nights keep their last value.
+    arch_path = os.path.join(DATA, "archive.json")
+    archive = {}
+    if os.path.exists(arch_path):
+        with open(arch_path, encoding="utf-8") as f:
+            archive = json.load(f)
+    for p in result["properties"]:
+        if p["status"] == "ok":
+            archive.setdefault(p["id"], {}).update(p["nightly"])
+    with open(arch_path, "w", encoding="utf-8") as f:
+        json.dump({k: dict(sorted(v.items())) for k, v in archive.items()}, f, separators=(",", ":"))
+
     snap = {"date": iso(TODAY), "sold": {
         p["id"]: {d: v[0] for d, v in p["nightly"].items()}
         for p in result["properties"] if p["status"] == "ok"}}
