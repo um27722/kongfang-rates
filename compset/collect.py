@@ -370,9 +370,12 @@ def main():
     if os.path.exists(arch_path):
         with open(arch_path, encoding="utf-8") as f:
             archive = json.load(f)
+    # Skip tonight: engines close same-day arrivals, which would look "sold out".
+    # Each night therefore keeps the value from the run the day before.
     for p in result["properties"]:
         if p["status"] == "ok":
-            archive.setdefault(p["id"], {}).update(p["nightly"])
+            archive.setdefault(p["id"], {}).update(
+                {d: v for d, v in p["nightly"].items() if d > iso(TODAY)})
     with open(arch_path, "w", encoding="utf-8") as f:
         json.dump({k: dict(sorted(v.items())) for k, v in archive.items()}, f, separators=(",", ":"))
 

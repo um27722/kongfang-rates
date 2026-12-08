@@ -163,6 +163,8 @@ async function load(){
   const bust = '?t=' + Date.now();
   DATA = await (await fetch('data/latest.json'+bust)).json();
   try { ARCH = await (await fetch('data/archive.json'+bust)).json(); } catch(e) { ARCH = {}; }
+  // same-day arrivals are closed for sale, so "tonight" looks sold out; use yesterday's reading for it
+  for (const p of DATA.properties){ const a = ARCH[p.id]; if (a && a[DATA.today] && p.nightly[DATA.today]) p.nightly[DATA.today] = a[DATA.today]; }
   try {
     const idx = await (await fetch('data/history/index.json'+bust)).json();
     const past = idx.filter(d => d < DATA.today);
