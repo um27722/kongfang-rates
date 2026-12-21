@@ -76,6 +76,10 @@ select,.btn{font:inherit;font-size:14px;border:1px solid var(--border);backgroun
 .pace-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--text-secondary);margin-top:6px}
 .pace-legend .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .pace-legend b{color:var(--text-primary);font-weight:600}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text-primary)}
+th.sortable.on{color:var(--text-primary);font-weight:600}
+th.sortable .arr{color:var(--text-muted);font-size:11px}
 #tip{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.45;opacity:0;transition:opacity .08s;z-index:10;max-width:260px}
 details{margin-top:6px}
 summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
@@ -101,7 +105,7 @@ summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
   </div>
   <div class="card">
     <h2>รายเดือน: ห้อง-คืนที่ขายได้ และรายได้ประมาณการ</h2>
-    <div class="sub">เรียงตาม Occupancy · "เพิ่มจากรอบก่อน" = ห้อง-คืนที่ถูกจองเพิ่มเทียบกับประมาณ 7 วันก่อน (นับเฉพาะคืนที่ยังไม่ถึง)</div>
+    <div class="sub">กดหัวตารางเพื่อเรียง (กดซ้ำเพื่อสลับมาก↔น้อย) · "เพิ่มจากรอบก่อน" = ห้อง-คืนที่ถูกจองเพิ่มเทียบกับประมาณ 7 วันก่อน (นับเฉพาะคืนที่ยังไม่ถึง)</div>
     <div class="tabs" id="modeTabs"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="sub" id="monthNote" style="margin-bottom:6px"></div>
@@ -157,7 +161,7 @@ const monthKey = d => d.slice(0,7);
 const monLabel = k => { const [y,m] = k.split('-'); return TH_MON_FULL[+m-1]+' '+(+y+543); };
 const dowOf = d => new Date(d+'T00:00:00Z').getUTCDay();
 
-let DATA, PREV, PREV_DATE, ACTIVE, HIST = [], PACE_MONTH, ARCH = {}, MODE = 'full';
+let DATA, PREV, PREV_DATE, ACTIVE, HIST = [], PACE_MONTH, ARCH = {}, MODE = 'full', SORT = {k:'occ', dir:-1};
 
 async function load(){
   const bust = '?t=' + Date.now();
@@ -250,13 +254,20 @@ function render(){
   document.querySelectorAll('#modeTabs .tab').forEach(b => b.onclick = () => { MODE = b.dataset.k; render(); });
 
   // month table
-  const rows = props.map(p => ({p, s: monthStats(p, ACTIVE)})).sort((a,b) => b.s.occ - a.s.occ || b.s.sold - a.s.sold);
+  const sortVal = (r, k) => k === 'name' ? r.p.name : k === 'units' ? r.p.units : k === 'sold' ? r.s.sold : k === 'occ' ? r.s.occ
+    : k === 'adr' ? (r.s.adr ?? -1) : k === 'rev' ? (r.s.rev ?? -1) : (r.s.pick ?? -1e9);
+  const rows = props.map(p => ({p, s: monthStats(p, ACTIVE)})).sort((a,b) => {
+    const x = sortVal(a, SORT.k), y = sortVal(b, SORT.k);
+    const c = typeof x === 'string' ? x.localeCompare(y, 'th') : x - y;
+    return c * SORT.dir || b.s.occ - a.s.occ;
+  });
   const selfS = monthStats(self, ACTIVE);
   document.getElementById('monthNote').textContent = MODE === 'full'
     ? (selfS.n < selfS.days ? `มีข้อมูล ${selfS.n} จาก ${selfS.days} คืน (เริ่มเก็บข้อมูล 17 พ.ย. 2569)` : `ครบทั้ง ${selfS.days} คืน — คืนที่ผ่านไปแล้วใช้ยอดสุดท้าย`)
     : `${selfS.n} คืนที่เหลือของเดือน`;
   document.getElementById('monthTable').innerHTML = `
-    <thead><tr><th class="l">ที่พัก</th><th>ห้อง</th><th>ห้อง-คืนที่ขายได้</th><th class="l">Occupancy</th><th>ราคาเฉลี่ย/คืน*</th><th>รายได้ประมาณการ*</th><th>เพิ่มจากรอบก่อน</th></tr></thead>
+    <thead><tr>${[['name','ที่พัก','l'],['units','ห้อง',''],['sold','ห้อง-คืนที่ขายได้',''],['occ','Occupancy','l'],['adr','ราคาเฉลี่ย/คืน*',''],['rev','รายได้ประมาณการ*',''],['pick','เพิ่มจากรอบก่อน','']]
+      .map(([k,l,c]) => `<th class="${c} sortable${SORT.k===k?' on':''}" data-k="${k}" tabindex="0" aria-sort="${SORT.k===k?(SORT.dir>0?'ascending':'descending'):'none'}">${l}<span class="arr">${SORT.k===k?(SORT.dir>0?' ▲':' ▼'):' ↕'}</span></th>`).join('')}</tr></thead>
     <tbody>${rows.map(({p,s}) => `
       <tr class="${p.self?'self':''}">
         <td>${p.name}${p.status!=='ok'?' <span class="err">(ข้อมูลเก่า)</span>':''}</td>
@@ -267,7 +278,10 @@ function render(){
         <td>฿${fmtK(s.rev)}</td>
         <td class="${s.pick>0?'up':s.pick<0?'down':''}">${s.pick==null?'–':(s.pick>0?'+':'')+s.pick}</td>
       </tr>`).join('')}</tbody>`;
-  document.querySelector('#monthTable').insertAdjacentHTML('afterend','');
+  document.querySelectorAll('#monthTable th.sortable').forEach(th => {
+    const go = () => { const k = th.dataset.k; SORT = SORT.k === k ? {k, dir: -SORT.dir} : {k, dir: k === 'name' ? 1 : -1}; render(); };
+    th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
 
   // heatmap
   const days = nightsOf(self, ACTIVE).map(([d]) => d);
